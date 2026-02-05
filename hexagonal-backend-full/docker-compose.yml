@@ -1,0 +1,33 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppassword123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    ports:
+      - "4000:4000"
+    environment:
+      DB_HOST: postgres
+      DB_USER: appuser
+      DB_PASSWORD: apppassword123
+      DB_NAME: appdb
+      JWT_SECRET: supersecret
+    volumes:
+      - ./backend:/app          # 🔥 código en vivo
+      - /app/node_modules       # evita overwrite
+    command: npm run dev
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:

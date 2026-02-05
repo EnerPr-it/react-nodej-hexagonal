@@ -1,0 +1,13 @@
+import { useAuth } from "./context/AuthContext";
+import Login from "./pages/Login";
+import Home from "./pages/Home";
+
+function App() {
+  const { user, loading } = useAuth();
+
+  if (loading) return <p>Cargando...</p>;
+
+  return user ? <Home /> : <Login />;
+}
+
+export default App;
