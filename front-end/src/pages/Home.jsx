@@ -1,12 +1,17 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../hooks/useSocket";
+import "./Home.css";
 
 function Home() {
     const { user, logout } = useAuth();
     const { socket, isConnected } = useSocket('http://localhost:4000');
     const [nuevoComentario, setNuevoComentario] = useState({});
     const [publicacionesActualizadas, setPublicacionesActualizadas] = useState([]);
+    const [showModal, setShowModal] = useState(false);
+    const [showModalPerfil, setShowModalPerfil] = useState(false);
+    const [newPublication, setNewPublication] = useState("");
+    const [loadingPublication, setLoadingPublication] = useState(false);
 
     useEffect(() => {
         if (user?.publicaciones) {
@@ -84,77 +89,181 @@ function Home() {
         }
     };
 
-    return (
-        <div>
-            <h1>Bienvenido 🔐</h1>
-            <p>ID: {user.id}</p>
-            <p>Email: {user.email}</p>
+    const handleCrearPublicacion = async () => {
+        if (!newPublication.trim()) return;
 
-            <div style={{ 
-                padding: '10px', 
-                marginBottom: '15px',
-                backgroundColor: isConnected ? '#d4edda' : '#f8d7da',
-                border: `1px solid ${isConnected ? '#c3e6cb' : '#f5c6cb'}`,
-                borderRadius: '4px'
-            }}>
-                <p><strong>Estado de conexión:</strong> {isConnected ? '🟢 Conectado' : '🔴 Desconectado'}</p>
-            </div>
+        setLoadingPublication(true);
+        try {
+            const response = await fetch("http://localhost:4000/api/publicacion", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ detalle: newPublication })
+            });
 
-            <button onClick={logout}>Logout</button>
+            if (!response.ok) throw new Error("Error al crear publicación");
+
+            const data = await response.json();
             
-            {publicacionesActualizadas.map((publicacion) => (
-                <div key={publicacion.publicacion_id} style={{ border: '1px solid #ccc', padding: '10px', margin: '10px 0' }}>
-                    <h3>Publicación #{publicacion.publicacion_id}</h3>
-                    <p><strong>Autor:</strong> Usuario {publicacion.user_id}</p>
-                    <p><strong>Contenido:</strong> {publicacion.detalle}</p>
-                    
-                    {publicacion.comentarios && publicacion.comentarios.length > 0 && (
-                        <div style={{ marginLeft: '20px', marginTop: '10px' }}>
-                            <h4>Comentarios:</h4>
-                            {publicacion.comentarios.map((comentario) => (
-                                <div key={comentario.comentario_id} style={{ backgroundColor: '#f5f5f5', padding: '8px', margin: '5px 0' }}>
-                                    <p><strong>Usuario {comentario.user_id}:</strong> {comentario.comentario}</p>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+            // Agregar nueva publicación a la lista
+            const nuevaPub = {
+                publicacion_id: data.publicacion_id || data.id || Date.now(),
+                user_id: user.id,
+                detalle: newPublication,
+                comentarios: []
+            };
 
-                    <div style={{ marginLeft: '20px', marginTop: '15px', backgroundColor: '#f9f9f9', padding: '10px', borderRadius: '5px' }}>
-                        <h5>Agregar comentario:</h5>
-                        <textarea
-                            value={nuevoComentario[publicacion.publicacion_id] || ""}
-                            onChange={(e) => setNuevoComentario((prev) => ({
-                                ...prev,
-                                [publicacion.publicacion_id]: e.target.value
-                            }))}
-                            placeholder="Escribe tu comentario aquí..."
-                            style={{
-                                width: '100%',
-                                padding: '8px',
-                                borderRadius: '4px',
-                                border: '1px solid #ddd',
-                                fontFamily: 'Arial',
-                                minHeight: '60px',
-                                boxSizing: 'border-box'
-                            }}
-                        />
-                        <button
-                            onClick={() => handleAgregarComentario(publicacion.publicacion_id)}
-                            style={{
-                                marginTop: '8px',
-                                padding: '8px 16px',
-                                backgroundColor: '#007bff',
-                                color: 'white',
-                                border: 'none',
-                                borderRadius: '4px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            Enviar comentario
-                        </button>
+            setPublicacionesActualizadas([nuevaPub, ...publicacionesActualizadas]);
+            setNewPublication("");
+            setShowModal(false);
+        } catch (error) {
+            console.error("Error:", error);
+            alert("Error al crear la publicación");
+        } finally {
+            setLoadingPublication(false);
+        }
+    };
+
+    return (
+        <div className="home-container">
+            <div className="home-header">
+                <h1>🔐 Bienvenido</h1>
+
+                <div className="user-info">
+                    <div className="info-item">
+                        <p><strong>ID</strong></p>
+                        <p>{user.id}</p>
+                    </div>
+                    <div className="info-item">
+                        <p><strong>Email</strong></p>
+                        <p>{user.email}</p>
                     </div>
                 </div>
-            ))}
+
+                <div className={`status-box ${isConnected ? 'status-connected' : 'status-disconnected'}`}>
+                    <span>{isConnected ? '🟢 Conectado' : '🔴 Desconectado'}</span>
+                    <span>Estado de conexión</span>
+                </div>
+
+                <div className="home-buttons">
+                    <button className="btn btn-primary" onClick={() => setShowModal(true)}>✏️ Nueva Publicación</button>
+                    <button className="btn btn-secondary" onClick={() => setShowModalPerfil(true)}>👤 Perfil</button>
+                    <button className="btn btn-danger" onClick={logout}>Cerrar Sesión</button>
+                </div>
+            </div>
+
+            <div className="publications-section">
+                {publicacionesActualizadas.length > 0 ? (
+                    publicacionesActualizadas.map((publicacion) => (
+                        <div key={publicacion.publicacion_id} className="publication">
+                            <h3>Publicación #{publicacion.publicacion_id}</h3>
+                            <div className="publication-content">
+                                <p><strong>Autor:</strong> Usuario {publicacion.user_id}</p>
+                                <p>{publicacion.detalle}</p>
+                            </div>
+
+                            {publicacion.comentarios && publicacion.comentarios.length > 0 && (
+                                <div className="comments-section">
+                                    <div className="comments-title">💬 Comentarios ({publicacion.comentarios.length})</div>
+                                    {publicacion.comentarios.map((comentario) => (
+                                        <div key={comentario.comentario_id} className="comment">
+                                            <div className="comment-text">"{comentario.comentario}"</div>
+                                            <div className="comment-user">Por: Usuario {comentario.user_id}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            <div className="comment-input-group">
+                                <input
+                                    type="text"
+                                    value={nuevoComentario[publicacion.publicacion_id] || ""}
+                                    onChange={(e) => setNuevoComentario((prev) => ({
+                                        ...prev,
+                                        [publicacion.publicacion_id]: e.target.value
+                                    }))}
+                                    placeholder="Escribe tu comentario..."
+                                />
+                                <button onClick={() => handleAgregarComentario(publicacion.publicacion_id)}>
+                                    Enviar
+                                </button>
+                            </div>
+                        </div>
+                    ))
+                ) : (
+                    <div className="empty-state">
+                        <p>📭 No hay publicaciones disponibles</p>
+                    </div>
+                )}
+            </div>
+
+            {/* Modal para crear publicación */}
+            {showModal && (
+                <div className="modal-overlay" onClick={() => setShowModal(false)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2>Nueva Publicación</h2>
+                            <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
+                        </div>
+
+                        <div className="modal-body">
+                            <textarea
+                                value={newPublication}
+                                onChange={(e) => setNewPublication(e.target.value)}
+                                placeholder="¿Qué estás pensando?"
+                                maxLength={500}
+                                className="modal-textarea"
+                            />
+                            <div className="char-count">
+                                {newPublication.length}/500
+                            </div>
+                        </div>
+
+                        <div className="modal-footer">
+                            <button 
+                                className="btn btn-secondary" 
+                                onClick={() => setShowModal(false)}
+                            >
+                                Cancelar
+                            </button>
+                            <button 
+                                className="btn btn-primary" 
+                                onClick={handleCrearPublicacion}
+                                disabled={loadingPublication || !newPublication.trim()}
+                            >
+                                {loadingPublication ? "Publicando..." : "Publicar"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {showModalPerfil && (
+                <div className="modal-overlay" onClick={() => setShowModalPerfil(false)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2>Perfil de Usuario</h2>
+                            <button className="modal-close" onClick={() => setShowModalPerfil(false)}>✕</button>
+                        </div>
+
+                        <div className="modal-body">
+                            <p><strong>Nombre:</strong> {user.nombre}</p>
+                            <p><strong>Apellido:</strong> {user.apellido}</p>
+                            <p><strong>Alias:</strong> {user.alias}</p>
+                            <p><strong>correo:</strong> {user.email}</p>
+                        </div>
+
+                        <div className="modal-footer">
+                            <button 
+                                className="btn btn-secondary" 
+                                onClick={() => setShowModalPerfil(false)}
+                            >
+                                Cerrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -1,6 +1,7 @@
 const app = require("./app");
 const http = require("http");
 const socketIO = require("socket.io");
+const sequelize = require("./infrastructure/db/sequelize");
 
 const server = http.createServer(app);
 const io = socketIO(server, {
@@ -13,4 +14,9 @@ global.io = io;
 // Importar manejador de eventos
 require("./infrastructure/sockets/socketHandler")(io);
 
-server.listen(4000, () => console.log("API running on 4000"));
+// Sincronizar Sequelize
+sequelize.sync().then(() => {
+  server.listen(4000, () => console.log("API running on 4000"));
+}).catch(err => {
+  console.error("Error al sincronizar Sequelize:", err);
+});
